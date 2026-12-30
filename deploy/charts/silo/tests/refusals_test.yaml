@@ -48,7 +48,7 @@ tests:
       server.strategy.type: RollingUpdate
     asserts:
       - failedTemplate:
-          errorPattern: ^config requires server.replicas 1
+          errorPattern: ^config requires at most one server replica
 
   - it: refuses the _FILE variant of a variable the chart sets
     template: server.tpl

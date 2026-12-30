@@ -29,7 +29,7 @@ server:
   #   rollingUpdate:
   #     type: object
   # @schema
-  # -- Deployment update strategy. `Recreate` keeps two pods from mounting a ReadWriteOnce claim at the same time.
+  # -- Deployment update strategy. Keep `Recreate` for one server: the old pod stops before the new one starts, so they never share a volume or a GPU, and two releases never run at once. For more servers, see [More than one server](#more-than-one-server).
   strategy:
     type: Recreate
   # @schema

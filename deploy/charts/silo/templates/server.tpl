@@ -18,7 +18,7 @@
 {{- fail "server.replicas above 1 requires server.persistence.downloads.existingClaim: a server prepares a download again when it cannot find the file another server wrote" -}}
 {{- end -}}
 {{- if and .Values.config (or (gt (int $server.replicas) 1) (ne $server.strategy.type "Recreate")) -}}
-{{- fail "config requires server.replicas 1 and server.strategy.type Recreate: only one server at a time can apply the deployment document" -}}
+{{- fail "config requires at most one server replica and server.strategy.type Recreate: only one server at a time can apply the deployment document" -}}
 {{- end -}}
 apiVersion: apps/v1
 kind: Deployment
@@ -34,6 +34,9 @@ metadata:
   {{- end }}
 spec:
   replicas: {{ $server.replicas }}
+  # Longer than the startup probe allows. Kubernetes otherwise reports an upgrade
+  # as failed after 10 minutes, while the server still migrates the database.
+  progressDeadlineSeconds: 7800
   strategy:
     type: {{ $server.strategy.type }}
     {{- if eq $server.strategy.type "RollingUpdate" }}

@@ -35,8 +35,6 @@ media:
 helm install silo oci://ghcr.io/silo-server/charts/silo --namespace silo --values values.yaml
 ```
 
-The server migrates the database before it answers, which can take many minutes on a large library. Give `helm upgrade --wait`, Flux or Argo CD a long timeout.
-
 ## Optional services
 
 The chart does not run these services. It connects Silo to the ones you run.
@@ -121,16 +119,31 @@ server:
   strategy:
     type: RollingUpdate
   persistence:
+    data:
+      existingClaim: silo-data
     downloads:
       existingClaim: silo-downloads
+redis:
+  url: redis://silo-dragonfly:6379
+transcode:
+  enabled: true
+  replicas: 2
+  existingSecret: silo-transcode
 ```
 
 - Redis is required: set `redis.url` or `redis.existingSecret`.
 - Every server mounts the same data and downloads claims, so both must be ReadWriteMany.
 - Turn on transcode nodes. A server that transcodes by itself serves that stream only from its own pod, so without nodes your Ingress or Gateway needs session affinity.
 - PostgreSQL and Redis need failover of their own, for example a CloudNativePG cluster with `instances: 2` and [Dragonfly](#redis-or-valkey) with `replicas: 2`. A Redis failover can lose the last writes, which can interrupt a stream.
-- A rolling update runs two releases side by side for a short time, and Silo does not support that for every upgrade. If the release notes ask for a maintenance window, first set `server.replicas` and `transcode.replicas` to 0 and wait until the pods are gone. Then run `helm upgrade` to the new version with your normal values.
+- With `RollingUpdate`, an upgrade replaces one server at a time, and two releases run side by side for a short time. Silo does not support that for every upgrade. See [Upgrades](#upgrades).
+- Network access plugins, for example for Tailscale, support only one server.
 - On an IPv6 cluster, set `SILO_PEER_URL: "http://[$(POD_IP)]:8080"` in `server.env`.
+
+## Upgrades
+
+The server migrates the database before it answers, which can take many minutes on a large library. Give `helm upgrade --wait`, Flux or Argo CD a long timeout.
+
+Read the release notes before every upgrade. If they ask for a maintenance window, first set `server.replicas` and `transcode.replicas` to 0 and wait until the pods are gone. Then run `helm upgrade` to the new version with your normal values.
 
 ## Settings
 
@@ -203,7 +216,7 @@ A change to `config` restarts the server. A change to a Secret does not.
 | server.service.type | string | `"ClusterIP"` | Service type. |
 | server.shutdownDelaySeconds | int | `5` | How long a stopping server keeps serving after it fails readiness. The pod's termination grace period is 125 seconds longer. |
 | server.startupProbe | object | `{"failureThreshold":720,"httpGet":{"path":"/api/v1/ready","port":"http"},"periodSeconds":10,"timeoutSeconds":5}` | Startup probe. Before it listens, a server backs up and migrates the database, or waits up to 60 minutes for another server that does. The default allows two hours. |
-| server.strategy | object | `{"type":"Recreate"}` | Deployment update strategy. `Recreate` keeps two pods from mounting a ReadWriteOnce claim at the same time. |
+| server.strategy | object | `{"type":"Recreate"}` | Deployment update strategy. Keep `Recreate` for one server: the old pod stops before the new one starts, so they never share a volume or a GPU, and two releases never run at once. For more servers, see [More than one server](#more-than-one-server). |
 | server.tolerations | list | `[]` | Tolerations. |
 | server.topologySpreadConstraints | list | `[]` | Topology spread constraints. Select the pods with the `app.kubernetes.io/instance` and `app.kubernetes.io/component` labels. |
 | server.volumeMounts | list | `[]` | Additional volume mounts of the server container. |
