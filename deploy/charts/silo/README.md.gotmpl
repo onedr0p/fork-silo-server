@@ -37,6 +37,39 @@ helm install silo oci://ghcr.io/silo-server/charts/silo --namespace silo --value
 
 The server migrates the database before it answers, which can take many minutes on a large library. Give `helm upgrade --wait`, Flux or Argo CD a long timeout.
 
+## Optional services
+
+The chart does not run these services. It connects Silo to the ones you run.
+
+### Redis or Valkey
+
+Watch Party rooms and [more than one server](#more-than-one-server) need a Redis-compatible server. If the URL has a password, put it in a Secret and set `redis.existingSecret` instead of `redis.url`. Installs that share a server each need a database number of their own.
+
+```yaml
+redis:
+  url: redis://valkey:6379/1
+```
+
+### Meilisearch
+
+Silo searches the catalog in PostgreSQL unless you choose Meilisearch:
+
+```yaml
+server:
+  env:
+    SILO_SEARCH_PROVIDER: meilisearch
+    SILO_MEILISEARCH_URL: http://meilisearch:7700
+    SILO_MEILISEARCH_API_KEY:
+      valueFrom:
+        secretKeyRef:
+          name: meilisearch
+          key: MEILI_MASTER_KEY
+```
+
+- Run the Meilisearch version that [`docker-compose.advanced.yml`](https://github.com/Silo-Server/silo-server/blob/main/docker-compose.advanced.yml) names, and pin it. Meilisearch does not open data that another version wrote.
+- Silo builds the index from PostgreSQL and searches PostgreSQL until the index is ready, so the index needs no backup.
+- With Redis, someone who scrolls through search results keeps their place when the server restarts.
+
 ## Media
 
 Every entry in `media` is mounted read-only, at the same path in the server and in the transcode nodes. Silo stores the paths of your files, so a path must not change after the first scan.
