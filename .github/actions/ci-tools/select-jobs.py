@@ -109,7 +109,9 @@ def classify(paths):
             continue
         if (path == ".github/evidence.yml"
                 or (path.startswith((".github/ISSUE_TEMPLATE/", ".github/DISCUSSION_TEMPLATE/")) and path.endswith((".yml", ".yaml", ".md")))
-                or (path.endswith(".md") and path.startswith((".github/", "scripts/", "cmd/")))):
+                or (path.endswith(".md") and path.startswith((".github/", "scripts/", "cmd/")))
+                # Only make verify-chart, in repo-checks, reads the Helm chart.
+                or path.startswith("deploy/charts/")):
             continue
         if touches_web_settings_binding(path):
             web_settings_binding = True

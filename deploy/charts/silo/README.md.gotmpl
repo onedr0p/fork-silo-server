@@ -1,0 +1,95 @@
+# {{ template "chart.name" . }}
+
+{{ template "chart.description" . }}
+
+This chart runs the Silo server and, if you turn them on, transcode nodes in pods of their own. It has no subcharts and creates no Secrets and no PersistentVolumeClaims. A chart has the same version as the Silo release it installs. It runs Silo's image without the bundled PostgreSQL, Redis and Meilisearch, as user 1000 and with a read-only root filesystem.
+
+This page covers what is specific to the chart. The [user manual](https://siloserver.org/docs) covers Silo itself.
+
+## Install
+
+The chart needs:
+
+- PostgreSQL 18 with pgvector, and a Secret with its connection URL. The `<cluster>-app` Secret of a CloudNativePG cluster works as it is. Only a superuser can create the `vector` extension, so create it first, for example with a CloudNativePG `Database` resource.
+- A Secret with `SECRET_KEY`. Keep a copy apart from your database backups: Silo cannot start on its database without the same key, and nobody can recover it.
+- A PersistentVolumeClaim for Silo's own data.
+
+```yaml
+database:
+  existingSecret: silo-postgres-app
+secretKey:
+  existingSecret: silo
+server:
+  persistence:
+    data:
+      existingClaim: silo-data
+media:
+  - mountPath: /mnt/media
+    volume:
+      nfs:
+        server: nas.example.com
+        path: /media
+```
+
+```sh
+helm install silo oci://ghcr.io/silo-server/charts/silo --namespace silo --values values.yaml
+```
+
+The server migrates the database before it answers, which can take many minutes on a large library. Give `helm upgrade --wait`, Flux or Argo CD a long timeout.
+
+## Media
+
+Every entry in `media` is mounted read-only, at the same path in the server and in the transcode nodes. Silo stores the paths of your files, so a path must not change after the first scan.
+
+## Transcode nodes
+
+Without `transcode.enabled`, the server transcodes. With it, each transcode node is one pod of a StatefulSet, and the chart declares the nodes to the server, so you add nothing in the web admin.
+
+Every node needs a key of its own, stored under the name of its pod. A release called `silo` uses `silo-transcode-0`, `silo-transcode-1` and so on. Each key carries a node ID. Use IDs that this Silo database never used:
+
+```sh
+image=ghcr.io/silo-server/silo-server:latest
+kubectl -n silo create secret generic silo-transcode \
+  --from-literal=silo-transcode-0="$(docker run --rm --entrypoint silo $image node-key generate --id 1001)" \
+  --from-literal=silo-transcode-1="$(docker run --rm --entrypoint silo $image node-key generate --id 1002)"
+```
+
+```yaml
+transcode:
+  enabled: true
+  replicas: 2
+  existingSecret: silo-transcode
+```
+
+- To add a node, add its key to the Secret first, then raise `replicas`. The server does not start while a key is missing.
+- A node that you remove stays in Admin > Nodes until you delete it there. To stop using transcode nodes, set `replicas` to 0, delete the nodes in the web admin, then turn `transcode.enabled` off.
+- A stopping node finishes its streams for up to `drainTimeoutSeconds`, and an upgrade replaces one node at a time.
+
+Proxy nodes are not part of this chart, because an administrator has to issue each proxy's key in the web admin.
+
+## More than one server
+
+```yaml
+server:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+  persistence:
+    downloads:
+      existingClaim: silo-downloads
+```
+
+- Redis is required: set `redis.url` or `redis.existingSecret`.
+- Every server mounts the same data and downloads claims, so both must be ReadWriteMany.
+- Turn on transcode nodes. A server that transcodes by itself serves that stream only from its own pod, so without nodes your Ingress or Gateway needs session affinity.
+- On an IPv6 cluster, set `SILO_PEER_URL: "http://[$(POD_IP)]:8080"` in `server.env`.
+
+## Settings
+
+Set Silo's settings as variables in `server.env`, listed in [`.env.example`](https://github.com/Silo-Server/silo-server/blob/main/.env.example). The chart refuses variables that it sets itself, such as `DATABASE_URL`.
+
+`config` holds the [deployment document](https://siloserver.org/docs/provision-plugins). It goes into a ConfigMap, which is plain text, so reference every secret with `fromEnv` or `fromFile`. Only one server at a time can apply it, so the chart refuses it with more than one replica or with a rolling update.
+
+A change to `config` restarts the server. A change to a Secret does not.
+
+{{ template "chart.valuesSection" . }}

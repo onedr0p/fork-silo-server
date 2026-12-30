@@ -449,6 +449,31 @@ PROMTOOL ?= docker run --rm --pull=missing --network none --read-only --tmpfs /t
 verify-prometheus-rules:
 	$(PROMTOOL) test rules silo.rules.test.yml
 
+# The Helm chart's tools, pinned so a checkout and CI generate the same files.
+# The unittest image carries Helm itself.
+HELM_IMAGE := docker.io/helmunittest/helm-unittest:4.3.2-1.3.0@sha256:417b0cd795f7448a0489d4434997b032074a8c89268abc35f37a334621dd224e
+HELM_DOCS_IMAGE := docker.io/jnorwood/helm-docs:v1.16.1@sha256:2a582075b544e7cd3aa4d8aed78d3bd206b2e547ec5cb9c66ffb4cbde75f0525
+HELM_SCHEMA_IMAGE := ghcr.io/dadav/helm-schema:v0.25.0@sha256:efba020240bc4a27062f2724f8ef2b4fc4c3e6c0513068b0605d4be482f45061
+CHART_DIR := deploy/charts/silo
+CHART_RUN = docker run --rm --pull=missing --network none --read-only --tmpfs /tmp \
+	--user "$$(id -u):$$(id -g)" -e HELM_CACHE_HOME=/tmp/helm --cap-drop ALL --security-opt no-new-privileges \
+	-v "$(CURDIR)/$(CHART_DIR):/chart" -w /chart
+
+.PHONY: chart-docs verify-chart smoke-chart
+# Generate the chart's README and values schema from values.yaml.
+chart-docs:
+	$(CHART_RUN) $(HELM_DOCS_IMAGE) --chart-search-root=. --log-level=warn
+	$(CHART_RUN) $(HELM_SCHEMA_IMAGE) --chart-search-root . --skip-auto-generation required,default --append-newline --log-level warning
+
+verify-chart: chart-docs
+	@git diff --exit-code -- $(CHART_DIR)/README.md $(CHART_DIR)/values.schema.json || { echo 'Run make chart-docs and commit the result' >&2; exit 1; }
+	$(CHART_RUN) --entrypoint helm $(HELM_IMAGE) lint . --strict --values ci/lint-values.yaml
+	$(CHART_RUN) $(HELM_IMAGE) .
+
+# Install the chart in a throwaway kind cluster. Needs kind, kubectl and helm.
+smoke-chart:
+	$(CHART_DIR)/scripts/smoke.sh
+
 # Show Goose migration status through Silo's bootstrapping runner.
 migrate-status:
 	go run ./cmd/silo/ --env "$(ENV_FILE)" --migrate-status

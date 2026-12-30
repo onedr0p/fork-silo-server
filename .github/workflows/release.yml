@@ -377,6 +377,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # signs the Helm chart
     uses: ./.github/workflows/release-published.yml
     with:
       tag: ${{ needs.release.outputs.tag }}

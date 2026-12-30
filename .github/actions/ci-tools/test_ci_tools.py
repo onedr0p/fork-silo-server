@@ -64,6 +64,7 @@ class SelectionTests(unittest.TestCase):
             (".github/workflows/ci.yml", True, True),
             ("go.mod", True, True),
             ("docs/architecture/email.md", False, False),
+            ("deploy/charts/silo/values.yaml", False, False),
             ("docs/design/schemas/a.md", True, True),
             ("something/new.bin", True, True),
         ):

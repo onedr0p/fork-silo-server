@@ -1,0 +1,14 @@
+Silo {{ .Chart.AppVersion }} is installed as {{ include "silo.fullname" . }}.
+
+{{- if .Values.ingress.enabled }}
+Open https://{{ (first .Values.ingress.hosts).host }} to create the first account.
+{{- else if and .Values.httpRoute.enabled .Values.httpRoute.hostnames }}
+Open https://{{ first .Values.httpRoute.hostnames }} to create the first account.
+{{- else }}
+Route traffic to {{ include "silo.serverName" . }}.{{ .Release.Namespace }}.svc:{{ .Values.server.service.port }}, then open it to create the first account.
+{{- end }}
+Until that account exists, anyone who can reach the server can create it.
+
+Back up the Secret {{ .Values.secretKey.existingSecret }} apart from the database. Silo cannot start on its database without that key.
+
+`helm rollback` does not undo database migrations. To go back to an earlier release, restore the database backup taken before the upgrade.

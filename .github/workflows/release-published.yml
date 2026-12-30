@@ -51,6 +51,10 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      commit: ${{ steps.tags.outputs.commit }}
+      version: ${{ steps.tags.outputs.version }}
+      image: ${{ steps.tags.outputs.image }}
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
@@ -219,3 +223,83 @@ jobs:
           IMAGE: ${{ steps.tags.outputs.image }}
           VERSION: ${{ steps.tags.outputs.version }}
         run: docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+
+  # The chart as the release's commit has it, so its templates match the image
+  # it pins.
+  chart:
+    name: Publish the Helm chart
+    needs: tag-image
+    # Per version: GitHub drops a waiting run when another one queues behind it.
+    concurrency:
+      group: release-published-chart-${{ needs.tag-image.outputs.version }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless signing
+    env:
+      IMAGE: ${{ needs.tag-image.outputs.image }}
+      VERSION: ${{ needs.tag-image.outputs.version }}
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tag-image.outputs.commit }}
+          sparse-checkout: deploy/charts
+          persist-credentials: false
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+
+      - name: Set up cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # A chart version never moves: a re-run signs the published chart again
+      # instead of replacing it. The token asks for push as well as pull,
+      # because GHCR denies pull on a package that doesn't exist yet.
+      - name: Publish and sign the chart
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: silo-server/charts/silo
+        run: |
+          if [[ ! -f deploy/charts/silo/Chart.yaml ]]; then
+            echo "::notice::${VERSION} is from before the Helm chart."
+            exit 0
+          fi
+          token="$(curl -fsS -u "${GITHUB_ACTOR}:${GH_TOKEN}" "https://${REGISTRY}/token?scope=repository:${REPO}:pull,push" | jq -r .token)"
+          status="$(curl -sS -o /dev/null -D "$RUNNER_TEMP/headers" -w '%{http_code}' -I \
+            -H "Authorization: Bearer ${token}" \
+            -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+            "https://${REGISTRY}/v2/${REPO}/manifests/${VERSION}")"
+          case "$status" in
+            200)
+              echo "::notice::${REGISTRY}/${REPO}:${VERSION} is already published."
+              digest="$(tr -d '\r' < "$RUNNER_TEMP/headers" | sed -n 's/^docker-content-digest: //Ip')"
+              ;;
+            404)
+              image_digest="$(docker buildx imagetools inspect "${IMAGE}:${VERSION}-runtime" --format '{{json .Manifest}}' | jq -r .digest)"
+              DIGEST="$image_digest" yq -i '.image.digest = strenv(DIGEST)' deploy/charts/silo/values.yaml
+              helm package deploy/charts/silo --version "$VERSION" --app-version "$VERSION" --destination "$RUNNER_TEMP"
+              helm push "$RUNNER_TEMP/silo-${VERSION}.tgz" "oci://${REGISTRY}/${REPO%/*}" 2>&1 | tee "$RUNNER_TEMP/push.log"
+              digest="$(sed -n 's/^Digest: //p' "$RUNNER_TEMP/push.log")"
+              ;;
+            *)
+              echo "::error::Couldn't tell whether ${REGISTRY}/${REPO}:${VERSION} is published (HTTP ${status}). Run Release published again."
+              exit 1
+              ;;
+          esac
+          if [[ "$digest" != sha256:* ]]; then
+            echo "::error::Couldn't read the digest of ${REGISTRY}/${REPO}:${VERSION}, so it isn't signed. Run Release published again."
+            exit 1
+          fi
+          cosign sign --yes "${REGISTRY}/${REPO}@${digest}"

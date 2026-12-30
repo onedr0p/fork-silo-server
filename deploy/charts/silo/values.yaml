@@ -1,0 +1,622 @@
+# @schema.root
+# additionalProperties: false
+# @schema.root
+
+image:
+  # -- Image repository. The server and the transcode nodes run the same image.
+  repository: ghcr.io/silo-server/silo-server
+  # -- Image tag. Empty uses the image without bundled services that belongs to the chart's appVersion, `<appVersion>-runtime`.
+  tag: ""
+  # -- Image digest. Used only with the default tag. The release workflow fills it in.
+  digest: ""
+  # -- Image pull policy.
+  pullPolicy: IfNotPresent
+
+server:
+  # @schema
+  # type: integer
+  # minimum: 0
+  # @schema
+  # -- Number of server pods. See [More than one server](#more-than-one-server).
+  replicas: 1
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # required: [type]
+  # properties:
+  #   type:
+  #     enum: [Recreate, RollingUpdate]
+  #   rollingUpdate:
+  #     type: object
+  # @schema
+  # -- Deployment update strategy. `Recreate` keeps two pods from mounting a ReadWriteOnce claim at the same time.
+  strategy:
+    type: Recreate
+  # @schema
+  # type: integer
+  # minimum: 0
+  # @schema
+  # -- How long a stopping server keeps serving after it fails readiness. The pod's termination grace period is 125 seconds longer.
+  shutdownDelaySeconds: 5
+  persistence:
+    data:
+      # -- Required. Existing PersistentVolumeClaim mounted at `/var/lib/silo`, which holds artwork, plugins, backups and other server state.
+      existingClaim: ""
+    downloads:
+      # -- Existing PersistentVolumeClaim for downloads that Silo prepared for offline viewing. Required with more than one server. Empty keeps them in the scratch volume, so a restart removes them.
+      existingClaim: ""
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Volume source of the scratch volume mounted at `/tmp`, which holds transcode segments and live TV buffers.
+  scratch:
+    emptyDir: {}
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   anyOf:
+  #     - type: [string, number, boolean]
+  #     - type: object
+  #       properties:
+  #         value:
+  #           type: string
+  #         valueFrom:
+  #           type: object
+  #       additionalProperties: false
+  # @schema
+  # -- Environment variables of the server container, keyed by name. A value is a string, or a map with `value` or `valueFrom`. The variables that the chart sets are refused.
+  env: {}
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Secrets and ConfigMaps loaded as environment variables.
+  envFrom: []
+  service:
+    # -- Service type.
+    type: ClusterIP
+    # -- Service port of the web app and API. Jellyfin apps use port 8096 and Audiobookshelf apps port 13378 of the same Service.
+    port: 8080
+    # @schema
+    # type: object
+    # additionalProperties:
+    #   type: string
+    # @schema
+    # -- Service annotations.
+    annotations: {}
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Resource requests and limits.
+  resources: {}
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   type: string
+  # @schema
+  # -- Deployment annotations, for example `reloader.stakater.com/auto: "true"` to restart the pods when a Secret they read changes.
+  annotations: {}
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   type: string
+  # @schema
+  # -- Pod annotations.
+  podAnnotations: {}
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   type: string
+  # @schema
+  # -- Pod labels.
+  podLabels: {}
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Pod security context. Add the group that owns the media or the GPU device to `supplementalGroups`.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Container security context.
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Liveness probe.
+  livenessProbe:
+    httpGet:
+      path: /api/v1/health
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 5
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Readiness probe. A stopping server fails it at once and keeps serving for `shutdownDelaySeconds`.
+  readinessProbe:
+    httpGet:
+      path: /api/v1/ready
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Startup probe. Before it listens, a server backs up and migrates the database, or waits up to 60 minutes for another server that does. The default allows two hours.
+  startupProbe:
+    httpGet:
+      path: /api/v1/ready
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 720
+  # -- RuntimeClass of the pod, for example `nvidia` for hardware transcoding.
+  runtimeClassName: ""
+  # -- PriorityClass of the pod.
+  priorityClassName: ""
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   type: string
+  # @schema
+  # -- Node selector.
+  nodeSelector: {}
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Tolerations.
+  tolerations: []
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Affinity.
+  affinity: {}
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Topology spread constraints. Select the pods with the `app.kubernetes.io/instance` and `app.kubernetes.io/component` labels.
+  topologySpreadConstraints: []
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Additional volumes.
+  volumes: []
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Additional volume mounts of the server container.
+  volumeMounts: []
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Init containers. An init container with `restartPolicy: Always` runs as a sidecar.
+  initContainers: []
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Dynamic resource allocation claims of the pod, such as a GPU. Reference them in `resources.claims`.
+  resourceClaims: []
+
+transcode:
+  # -- Run transcode nodes in pods of their own. When disabled, the server transcodes.
+  enabled: false
+  # @schema
+  # type: integer
+  # minimum: 0
+  # @schema
+  # -- Number of transcode nodes. Each one needs a key in `existingSecret`.
+  replicas: 1
+  # -- Required when enabled. Secret holding one node key per pod, under the pod's name. See [Transcode nodes](#transcode-nodes).
+  existingSecret: ""
+  # @schema
+  # enum: [local, core]
+  # @schema
+  # -- Where a node reads media: `local` mounts `media` in the pod, `core` streams it from the server.
+  sourceAccess: local
+  # @schema
+  # type: integer
+  # minimum: 0
+  # @schema
+  # -- How long a stopping node waits for its streams to finish. The pod's termination grace period is 60 seconds longer.
+  drainTimeoutSeconds: 600
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Volume source of the scratch volume mounted at `/tmp`, which holds transcode segments and prepared downloads.
+  scratch:
+    emptyDir: {}
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   anyOf:
+  #     - type: [string, number, boolean]
+  #     - type: object
+  #       properties:
+  #         value:
+  #           type: string
+  #         valueFrom:
+  #           type: object
+  #       additionalProperties: false
+  # @schema
+  # -- Environment variables of the transcode container, keyed by name, such as `SILO_NODE_HW_ACCEL`. A value is a string, or a map with `value` or `valueFrom`. The variables that the chart sets are refused.
+  env: {}
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Secrets and ConfigMaps loaded as environment variables.
+  envFrom: []
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Resource requests and limits, for example a GPU.
+  resources: {}
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   type: string
+  # @schema
+  # -- StatefulSet annotations, for example `reloader.stakater.com/auto: "true"` to restart the pods when a Secret they read changes.
+  annotations: {}
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   type: string
+  # @schema
+  # -- Pod annotations.
+  podAnnotations: {}
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   type: string
+  # @schema
+  # -- Pod labels.
+  podLabels: {}
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Pod security context. Add the group that owns the media or the GPU device to `supplementalGroups`.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Container security context.
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Liveness probe.
+  livenessProbe:
+    httpGet:
+      path: /api/v1/health
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 5
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Readiness probe. A draining node still answers it.
+  readinessProbe:
+    httpGet:
+      path: /api/v1/health
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Startup probe. A node listens only after it read its configuration from the server, so it allows as long as the server's own.
+  startupProbe:
+    httpGet:
+      path: /api/v1/health
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 720
+  # -- RuntimeClass of the pod, for example `nvidia` for hardware transcoding.
+  runtimeClassName: ""
+  # -- PriorityClass of the pod.
+  priorityClassName: ""
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   type: string
+  # @schema
+  # -- Node selector.
+  nodeSelector: {}
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Tolerations.
+  tolerations: []
+  # @schema
+  # type: object
+  # additionalProperties: true
+  # properties: {}
+  # @schema
+  # -- Affinity.
+  affinity: {}
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Topology spread constraints. Select the pods with the `app.kubernetes.io/instance` and `app.kubernetes.io/component` labels.
+  topologySpreadConstraints: []
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Additional volumes.
+  volumes: []
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Additional volume mounts of the transcode container.
+  volumeMounts: []
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Init containers. An init container with `restartPolicy: Always` runs as a sidecar.
+  initContainers: []
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Dynamic resource allocation claims of the pod, such as a GPU. Reference them in `resources.claims`.
+  resourceClaims: []
+
+# @schema
+# type: array
+# items:
+#   type: object
+#   additionalProperties: false
+#   required: [mountPath, volume]
+#   properties:
+#     mountPath: { type: string, minLength: 1 }
+#     subPath: { type: string }
+#     volume: { type: object, minProperties: 1 }
+# @schema
+# -- Media volumes, mounted read-only at the same path in every pod that reads them. `volume` is any Kubernetes volume source. See [Media](#media).
+media: []
+
+database:
+  # -- Required. Secret holding the PostgreSQL connection URL. A CloudNativePG cluster's `<cluster>-app` Secret works as it is.
+  existingSecret: ""
+  # -- Key of the connection URL in that Secret.
+  key: uri
+
+secretKey:
+  # -- Required. Secret holding `SECRET_KEY`, which encrypts the credentials that Silo stores. Silo cannot start on its database without the same key, so the chart never generates it.
+  existingSecret: ""
+  # -- Key of `SECRET_KEY` in that Secret.
+  key: SECRET_KEY
+
+redis:
+  # -- Connection URL of a Redis-compatible server that needs no password, for example `redis://valkey:6379`.
+  url: ""
+  # -- Secret holding the connection URL. Use it instead of `url` when the URL has a password.
+  existingSecret: ""
+  # -- Key of the connection URL in that Secret.
+  key: uri
+
+# @schema
+# type: object
+# additionalProperties: true
+# properties: {}
+# @schema
+# -- Silo's [deployment document](https://siloserver.org/docs/provision-plugins), which declares plugins and AI providers. Rendered into a ConfigMap as it is, without templating. Reference secrets with `fromEnv` or `fromFile`. Other settings are variables in `server.env`.
+config: {}
+
+metrics:
+  # -- Expose the server's Prometheus metrics on port 9090 through a Service of their own. Transcode nodes always serve theirs on port 8080.
+  enabled: false
+  serviceMonitor:
+    # -- Create Prometheus Operator ServiceMonitors for the server and the transcode nodes. Requires `metrics.enabled`.
+    enabled: false
+    # -- Scrape interval.
+    interval: 30s
+    # -- Scrape timeout.
+    scrapeTimeout: 10s
+    # @schema
+    # type: object
+    # additionalProperties:
+    #   type: string
+    # @schema
+    # -- ServiceMonitor labels.
+    labels: {}
+
+ingress:
+  # -- Expose the server through an Ingress.
+  enabled: false
+  # -- IngressClass name.
+  className: ""
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   type: string
+  # @schema
+  # -- Ingress annotations.
+  annotations: {}
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  #   additionalProperties: false
+  #   properties:
+  #     host: { type: string }
+  #     paths:
+  #       type: array
+  #       items:
+  #         type: object
+  #         additionalProperties: false
+  #         properties:
+  #           path: { type: string }
+  #           pathType: { type: string }
+  #           port: { enum: [http, jellyfin, audiobookshelf] }
+  # @schema
+  # -- Ingress hosts and their paths. A path's `port` is `http` (the default), `jellyfin` or `audiobookshelf`.
+  hosts:
+    - host: silo.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Ingress TLS configuration.
+  tls: []
+
+httpRoute:
+  # -- Expose the server through a Gateway API HTTPRoute.
+  enabled: false
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   type: string
+  # @schema
+  # -- HTTPRoute annotations.
+  annotations: {}
+  # @schema
+  # type: object
+  # additionalProperties:
+  #   type: string
+  # @schema
+  # -- HTTPRoute labels.
+  labels: {}
+  # @schema
+  # type: array
+  # items:
+  #   type: object
+  # @schema
+  # -- Gateways and listeners the routes attach to.
+  parentRefs: []
+  # @schema
+  # type: array
+  # items:
+  #   type: string
+  # @schema
+  # -- Hostnames of the web app and API.
+  hostnames: []
+  jellyfin:
+    # @schema
+    # type: array
+    # items:
+    #   type: string
+    # @schema
+    # -- Hostnames for Jellyfin apps, on a route of their own.
+    hostnames: []
+  audiobookshelf:
+    # @schema
+    # type: array
+    # items:
+    #   type: string
+    # @schema
+    # -- Hostnames for Audiobookshelf apps, on a route of their own.
+    hostnames: []
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # properties:
+  #   request:
+  #     type: string
+  #   backendRequest:
+  #     type: string
+  # @schema
+  # -- Timeouts of the route rules.
+  timeouts: {}
+
+# @schema
+# type: array
+# items:
+#   type: object
+# @schema
+# -- Secrets for pulling images from a private registry.
+imagePullSecrets: []
+# -- Replaces the chart name in resource names.
+nameOverride: ""
+# -- Replaces the full resource name prefix.
+fullnameOverride: ""

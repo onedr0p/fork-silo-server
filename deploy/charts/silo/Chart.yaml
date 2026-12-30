@@ -1,0 +1,17 @@
+apiVersion: v2
+name: silo
+description: Self-hosted media streaming server
+type: application
+# A checkout runs the newest main build. The release workflow sets both
+# versions from the release tag when it packages the chart.
+version: 0.0.0
+appVersion: dev
+home: https://siloserver.org
+icon: https://raw.githubusercontent.com/Silo-Server/silo-server/main/assets/icon.png
+sources:
+  - https://github.com/Silo-Server/silo-server
+keywords:
+  - silo
+  - media
+  - streaming
+  - self-hosted

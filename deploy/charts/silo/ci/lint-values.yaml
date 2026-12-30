@@ -1,0 +1,8 @@
+database:
+  existingSecret: silo-postgres-app
+secretKey:
+  existingSecret: silo
+server:
+  persistence:
+    data:
+      existingClaim: silo-data

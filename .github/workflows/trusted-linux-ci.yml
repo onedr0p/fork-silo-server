@@ -198,6 +198,7 @@ jobs:
           changed scripts .github .githooks scripts omnibus Makefile '*.sh' '*.bash'
           changed observability deploy/observability Makefile
           changed omnibus omnibus
+          changed chart deploy/charts Makefile
       - name: Lint workflows and shell scripts, and test the CI tools
         if: steps.changed.outputs.scripts == 'true'
         shell: bash
@@ -238,6 +239,15 @@ jobs:
           printf '::stop-commands::%s\n' "$marker"
           trap 'printf "\n::%s::\n" "$marker"' EXIT
           make verify-prometheus-rules
+      - name: Check the Helm chart
+        if: steps.changed.outputs.chart == 'true'
+        shell: bash
+        run: |
+          # Treat the tools' diagnostics as text, including the chart's values.
+          marker=$(cat /proc/sys/kernel/random/uuid)
+          printf '::stop-commands::%s\n' "$marker"
+          trap 'printf "\n::%s::\n" "$marker"' EXIT
+          make verify-chart
 
   # There is no separate vet job: go test runs a subset of vet on every package
   # it builds, and lint runs all of vet on the packages with changed files.

@@ -1,0 +1,59 @@
+# Values that would install a server that loses data, cannot start, or leaks a
+# credential must stop the render.
+suite: refusals
+templates:
+  - server.tpl
+  - configmap.tpl
+values:
+  - ../ci/lint-values.yaml
+tests:
+  - it: refuses to install without SECRET_KEY
+    template: server.tpl
+    set:
+      secretKey.existingSecret: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: ^secretKey.existingSecret is required
+
+  - it: refuses to put the server's state in a pod
+    template: server.tpl
+    set:
+      server.persistence.data.existingClaim: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: ^server.persistence.data.existingClaim is required
+
+  - it: refuses several servers without Redis
+    template: server.tpl
+    set:
+      server.replicas: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: ^server.replicas above 1 requires Redis
+
+  # Each server queues a ready download again when its own disk lacks the file.
+  - it: refuses several servers that do not share prepared downloads
+    template: server.tpl
+    set:
+      server.replicas: 2
+      redis.url: redis://valkey:6379
+    asserts:
+      - failedTemplate:
+          errorPattern: ^server.replicas above 1 requires server.persistence.downloads.existingClaim
+
+  - it: refuses a deployment document that two servers would apply
+    template: server.tpl
+    set:
+      config.apiVersion: 1
+      server.strategy.type: RollingUpdate
+    asserts:
+      - failedTemplate:
+          errorPattern: ^config requires server.replicas 1
+
+  - it: refuses the _FILE variant of a variable the chart sets
+    template: server.tpl
+    set:
+      server.env.SECRET_KEY_FILE: /run/secrets/key
+    asserts:
+      - failedTemplate:
+          errorPattern: ^server.env.SECRET_KEY_FILE is set by the chart

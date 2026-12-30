@@ -1,0 +1,899 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "config": {
+      "additionalProperties": true,
+      "description": "Silo's [deployment document](https://siloserver.org/docs/provision-plugins), which declares plugins and AI providers. Rendered into a ConfigMap as it is, without templating. Reference secrets with `fromEnv` or `fromFile`. Other settings are variables in `server.env`.",
+      "required": [],
+      "title": "config",
+      "type": "object"
+    },
+    "database": {
+      "additionalProperties": false,
+      "properties": {
+        "existingSecret": {
+          "description": "Required. Secret holding the PostgreSQL connection URL. A CloudNativePG cluster's `\u003ccluster\u003e-app` Secret works as it is.",
+          "title": "existingSecret",
+          "type": "string"
+        },
+        "key": {
+          "description": "Key of the connection URL in that Secret.",
+          "title": "key",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "database",
+      "type": "object"
+    },
+    "fullnameOverride": {
+      "description": "Replaces the full resource name prefix.",
+      "title": "fullnameOverride",
+      "type": "string"
+    },
+    "global": {
+      "description": "Global values are values that can be accessed from any chart or subchart by exactly the same name.",
+      "required": [],
+      "title": "global",
+      "type": "object"
+    },
+    "httpRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "HTTPRoute annotations.",
+          "required": [],
+          "title": "annotations",
+          "type": "object"
+        },
+        "audiobookshelf": {
+          "additionalProperties": false,
+          "properties": {
+            "hostnames": {
+              "description": "Hostnames for Audiobookshelf apps, on a route of their own.",
+              "items": {
+                "type": "string"
+              },
+              "title": "hostnames",
+              "type": "array"
+            }
+          },
+          "required": [],
+          "title": "audiobookshelf",
+          "type": "object"
+        },
+        "enabled": {
+          "description": "Expose the server through a Gateway API HTTPRoute.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "hostnames": {
+          "description": "Hostnames of the web app and API.",
+          "items": {
+            "type": "string"
+          },
+          "title": "hostnames",
+          "type": "array"
+        },
+        "jellyfin": {
+          "additionalProperties": false,
+          "properties": {
+            "hostnames": {
+              "description": "Hostnames for Jellyfin apps, on a route of their own.",
+              "items": {
+                "type": "string"
+              },
+              "title": "hostnames",
+              "type": "array"
+            }
+          },
+          "required": [],
+          "title": "jellyfin",
+          "type": "object"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "HTTPRoute labels.",
+          "required": [],
+          "title": "labels",
+          "type": "object"
+        },
+        "parentRefs": {
+          "description": "Gateways and listeners the routes attach to.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "parentRefs",
+          "type": "array"
+        },
+        "timeouts": {
+          "additionalProperties": false,
+          "description": "Timeouts of the route rules.",
+          "properties": {
+            "backendRequest": {
+              "type": "string"
+            },
+            "request": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "timeouts",
+          "type": "object"
+        }
+      },
+      "required": [],
+      "title": "httpRoute",
+      "type": "object"
+    },
+    "image": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "description": "Image digest. Used only with the default tag. The release workflow fills it in.",
+          "title": "digest",
+          "type": "string"
+        },
+        "pullPolicy": {
+          "description": "Image pull policy.",
+          "title": "pullPolicy",
+          "type": "string"
+        },
+        "repository": {
+          "description": "Image repository. The server and the transcode nodes run the same image.",
+          "title": "repository",
+          "type": "string"
+        },
+        "tag": {
+          "description": "Image tag. Empty uses the image without bundled services that belongs to the chart's appVersion, `\u003cappVersion\u003e-runtime`.",
+          "title": "tag",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "image",
+      "type": "object"
+    },
+    "imagePullSecrets": {
+      "description": "Secrets for pulling images from a private registry.",
+      "items": {
+        "required": [],
+        "type": "object"
+      },
+      "title": "imagePullSecrets",
+      "type": "array"
+    },
+    "ingress": {
+      "additionalProperties": false,
+      "properties": {
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Ingress annotations.",
+          "required": [],
+          "title": "annotations",
+          "type": "object"
+        },
+        "className": {
+          "description": "IngressClass name.",
+          "title": "className",
+          "type": "string"
+        },
+        "enabled": {
+          "description": "Expose the server through an Ingress.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "hosts": {
+          "description": "Ingress hosts and their paths. A path's `port` is `http` (the default), `jellyfin` or `audiobookshelf`.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "host": {
+                "type": "string"
+              },
+              "paths": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "pathType": {
+                      "type": "string"
+                    },
+                    "port": {
+                      "enum": [
+                        "http",
+                        "jellyfin",
+                        "audiobookshelf"
+                      ],
+                      "required": []
+                    }
+                  },
+                  "required": [],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [],
+            "type": "object"
+          },
+          "title": "hosts",
+          "type": "array"
+        },
+        "tls": {
+          "description": "Ingress TLS configuration.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "tls",
+          "type": "array"
+        }
+      },
+      "required": [],
+      "title": "ingress",
+      "type": "object"
+    },
+    "media": {
+      "description": "Media volumes, mounted read-only at the same path in every pod that reads them. `volume` is any Kubernetes volume source. See [Media](#media).",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "mountPath": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "subPath": {
+            "type": "string"
+          },
+          "volume": {
+            "minProperties": 1,
+            "required": [],
+            "type": "object"
+          }
+        },
+        "required": [
+          "mountPath",
+          "volume"
+        ],
+        "type": "object"
+      },
+      "title": "media",
+      "type": "array"
+    },
+    "metrics": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Expose the server's Prometheus metrics on port 9090 through a Service of their own. Transcode nodes always serve theirs on port 8080.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "serviceMonitor": {
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Create Prometheus Operator ServiceMonitors for the server and the transcode nodes. Requires `metrics.enabled`.",
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "interval": {
+              "description": "Scrape interval.",
+              "title": "interval",
+              "type": "string"
+            },
+            "labels": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "ServiceMonitor labels.",
+              "required": [],
+              "title": "labels",
+              "type": "object"
+            },
+            "scrapeTimeout": {
+              "description": "Scrape timeout.",
+              "title": "scrapeTimeout",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "serviceMonitor",
+          "type": "object"
+        }
+      },
+      "required": [],
+      "title": "metrics",
+      "type": "object"
+    },
+    "nameOverride": {
+      "description": "Replaces the chart name in resource names.",
+      "title": "nameOverride",
+      "type": "string"
+    },
+    "redis": {
+      "additionalProperties": false,
+      "properties": {
+        "existingSecret": {
+          "description": "Secret holding the connection URL. Use it instead of `url` when the URL has a password.",
+          "title": "existingSecret",
+          "type": "string"
+        },
+        "key": {
+          "description": "Key of the connection URL in that Secret.",
+          "title": "key",
+          "type": "string"
+        },
+        "url": {
+          "description": "Connection URL of a Redis-compatible server that needs no password, for example `redis://valkey:6379`.",
+          "title": "url",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "redis",
+      "type": "object"
+    },
+    "secretKey": {
+      "additionalProperties": false,
+      "properties": {
+        "existingSecret": {
+          "description": "Required. Secret holding `SECRET_KEY`, which encrypts the credentials that Silo stores. Silo cannot start on its database without the same key, so the chart never generates it.",
+          "title": "existingSecret",
+          "type": "string"
+        },
+        "key": {
+          "description": "Key of `SECRET_KEY` in that Secret.",
+          "title": "key",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "title": "secretKey",
+      "type": "object"
+    },
+    "server": {
+      "additionalProperties": false,
+      "properties": {
+        "affinity": {
+          "additionalProperties": true,
+          "description": "Affinity.",
+          "required": [],
+          "title": "affinity",
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Deployment annotations, for example `reloader.stakater.com/auto: \"true\"` to restart the pods when a Secret they read changes.",
+          "required": [],
+          "title": "annotations",
+          "type": "object"
+        },
+        "env": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "valueFrom": {
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            ]
+          },
+          "description": "Environment variables of the server container, keyed by name. A value is a string, or a map with `value` or `valueFrom`. The variables that the chart sets are refused.",
+          "required": [],
+          "title": "env",
+          "type": "object"
+        },
+        "envFrom": {
+          "description": "Secrets and ConfigMaps loaded as environment variables.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "envFrom",
+          "type": "array"
+        },
+        "initContainers": {
+          "description": "Init containers. An init container with `restartPolicy: Always` runs as a sidecar.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "initContainers",
+          "type": "array"
+        },
+        "livenessProbe": {
+          "additionalProperties": true,
+          "description": "Liveness probe.",
+          "required": [],
+          "title": "livenessProbe",
+          "type": "object"
+        },
+        "nodeSelector": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Node selector.",
+          "required": [],
+          "title": "nodeSelector",
+          "type": "object"
+        },
+        "persistence": {
+          "additionalProperties": false,
+          "properties": {
+            "data": {
+              "additionalProperties": false,
+              "properties": {
+                "existingClaim": {
+                  "description": "Required. Existing PersistentVolumeClaim mounted at `/var/lib/silo`, which holds artwork, plugins, backups and other server state.",
+                  "title": "existingClaim",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "title": "data",
+              "type": "object"
+            },
+            "downloads": {
+              "additionalProperties": false,
+              "properties": {
+                "existingClaim": {
+                  "description": "Existing PersistentVolumeClaim for downloads that Silo prepared for offline viewing. Required with more than one server. Empty keeps them in the scratch volume, so a restart removes them.",
+                  "title": "existingClaim",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "title": "downloads",
+              "type": "object"
+            }
+          },
+          "required": [],
+          "title": "persistence",
+          "type": "object"
+        },
+        "podAnnotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Pod annotations.",
+          "required": [],
+          "title": "podAnnotations",
+          "type": "object"
+        },
+        "podLabels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Pod labels.",
+          "required": [],
+          "title": "podLabels",
+          "type": "object"
+        },
+        "podSecurityContext": {
+          "additionalProperties": true,
+          "description": "Pod security context. Add the group that owns the media or the GPU device to `supplementalGroups`.",
+          "required": [],
+          "title": "podSecurityContext",
+          "type": "object"
+        },
+        "priorityClassName": {
+          "description": "PriorityClass of the pod.",
+          "title": "priorityClassName",
+          "type": "string"
+        },
+        "readinessProbe": {
+          "additionalProperties": true,
+          "description": "Readiness probe. A stopping server fails it at once and keeps serving for `shutdownDelaySeconds`.",
+          "required": [],
+          "title": "readinessProbe",
+          "type": "object"
+        },
+        "replicas": {
+          "description": "Number of server pods. See [More than one server](#more-than-one-server).",
+          "minimum": 0,
+          "title": "replicas",
+          "type": "integer"
+        },
+        "resourceClaims": {
+          "description": "Dynamic resource allocation claims of the pod, such as a GPU. Reference them in `resources.claims`.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "resourceClaims",
+          "type": "array"
+        },
+        "resources": {
+          "additionalProperties": true,
+          "description": "Resource requests and limits.",
+          "required": [],
+          "title": "resources",
+          "type": "object"
+        },
+        "runtimeClassName": {
+          "description": "RuntimeClass of the pod, for example `nvidia` for hardware transcoding.",
+          "title": "runtimeClassName",
+          "type": "string"
+        },
+        "scratch": {
+          "additionalProperties": true,
+          "description": "Volume source of the scratch volume mounted at `/tmp`, which holds transcode segments and live TV buffers.",
+          "required": [],
+          "title": "scratch",
+          "type": "object"
+        },
+        "securityContext": {
+          "additionalProperties": true,
+          "description": "Container security context.",
+          "required": [],
+          "title": "securityContext",
+          "type": "object"
+        },
+        "service": {
+          "additionalProperties": false,
+          "properties": {
+            "annotations": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Service annotations.",
+              "required": [],
+              "title": "annotations",
+              "type": "object"
+            },
+            "port": {
+              "description": "Service port of the web app and API. Jellyfin apps use port 8096 and Audiobookshelf apps port 13378 of the same Service.",
+              "title": "port",
+              "type": "integer"
+            },
+            "type": {
+              "description": "Service type.",
+              "title": "type",
+              "type": "string"
+            }
+          },
+          "required": [],
+          "title": "service",
+          "type": "object"
+        },
+        "shutdownDelaySeconds": {
+          "description": "How long a stopping server keeps serving after it fails readiness. The pod's termination grace period is 125 seconds longer.",
+          "minimum": 0,
+          "title": "shutdownDelaySeconds",
+          "type": "integer"
+        },
+        "startupProbe": {
+          "additionalProperties": true,
+          "description": "Startup probe. Before it listens, a server backs up and migrates the database, or waits up to 60 minutes for another server that does. The default allows two hours.",
+          "required": [],
+          "title": "startupProbe",
+          "type": "object"
+        },
+        "strategy": {
+          "additionalProperties": false,
+          "description": "Deployment update strategy. `Recreate` keeps two pods from mounting a ReadWriteOnce claim at the same time.",
+          "properties": {
+            "rollingUpdate": {
+              "required": [],
+              "type": "object"
+            },
+            "type": {
+              "enum": [
+                "Recreate",
+                "RollingUpdate"
+              ],
+              "required": []
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "title": "strategy",
+          "type": "object"
+        },
+        "tolerations": {
+          "description": "Tolerations.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "tolerations",
+          "type": "array"
+        },
+        "topologySpreadConstraints": {
+          "description": "Topology spread constraints. Select the pods with the `app.kubernetes.io/instance` and `app.kubernetes.io/component` labels.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "topologySpreadConstraints",
+          "type": "array"
+        },
+        "volumeMounts": {
+          "description": "Additional volume mounts of the server container.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "volumeMounts",
+          "type": "array"
+        },
+        "volumes": {
+          "description": "Additional volumes.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "volumes",
+          "type": "array"
+        }
+      },
+      "required": [],
+      "title": "server",
+      "type": "object"
+    },
+    "transcode": {
+      "additionalProperties": false,
+      "properties": {
+        "affinity": {
+          "additionalProperties": true,
+          "description": "Affinity.",
+          "required": [],
+          "title": "affinity",
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "StatefulSet annotations, for example `reloader.stakater.com/auto: \"true\"` to restart the pods when a Secret they read changes.",
+          "required": [],
+          "title": "annotations",
+          "type": "object"
+        },
+        "drainTimeoutSeconds": {
+          "description": "How long a stopping node waits for its streams to finish. The pod's termination grace period is 60 seconds longer.",
+          "minimum": 0,
+          "title": "drainTimeoutSeconds",
+          "type": "integer"
+        },
+        "enabled": {
+          "description": "Run transcode nodes in pods of their own. When disabled, the server transcodes.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "env": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "valueFrom": {
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            ]
+          },
+          "description": "Environment variables of the transcode container, keyed by name, such as `SILO_NODE_HW_ACCEL`. A value is a string, or a map with `value` or `valueFrom`. The variables that the chart sets are refused.",
+          "required": [],
+          "title": "env",
+          "type": "object"
+        },
+        "envFrom": {
+          "description": "Secrets and ConfigMaps loaded as environment variables.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "envFrom",
+          "type": "array"
+        },
+        "existingSecret": {
+          "description": "Required when enabled. Secret holding one node key per pod, under the pod's name. See [Transcode nodes](#transcode-nodes).",
+          "title": "existingSecret",
+          "type": "string"
+        },
+        "initContainers": {
+          "description": "Init containers. An init container with `restartPolicy: Always` runs as a sidecar.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "initContainers",
+          "type": "array"
+        },
+        "livenessProbe": {
+          "additionalProperties": true,
+          "description": "Liveness probe.",
+          "required": [],
+          "title": "livenessProbe",
+          "type": "object"
+        },
+        "nodeSelector": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Node selector.",
+          "required": [],
+          "title": "nodeSelector",
+          "type": "object"
+        },
+        "podAnnotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Pod annotations.",
+          "required": [],
+          "title": "podAnnotations",
+          "type": "object"
+        },
+        "podLabels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Pod labels.",
+          "required": [],
+          "title": "podLabels",
+          "type": "object"
+        },
+        "podSecurityContext": {
+          "additionalProperties": true,
+          "description": "Pod security context. Add the group that owns the media or the GPU device to `supplementalGroups`.",
+          "required": [],
+          "title": "podSecurityContext",
+          "type": "object"
+        },
+        "priorityClassName": {
+          "description": "PriorityClass of the pod.",
+          "title": "priorityClassName",
+          "type": "string"
+        },
+        "readinessProbe": {
+          "additionalProperties": true,
+          "description": "Readiness probe. A draining node still answers it.",
+          "required": [],
+          "title": "readinessProbe",
+          "type": "object"
+        },
+        "replicas": {
+          "description": "Number of transcode nodes. Each one needs a key in `existingSecret`.",
+          "minimum": 0,
+          "title": "replicas",
+          "type": "integer"
+        },
+        "resourceClaims": {
+          "description": "Dynamic resource allocation claims of the pod, such as a GPU. Reference them in `resources.claims`.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "resourceClaims",
+          "type": "array"
+        },
+        "resources": {
+          "additionalProperties": true,
+          "description": "Resource requests and limits, for example a GPU.",
+          "required": [],
+          "title": "resources",
+          "type": "object"
+        },
+        "runtimeClassName": {
+          "description": "RuntimeClass of the pod, for example `nvidia` for hardware transcoding.",
+          "title": "runtimeClassName",
+          "type": "string"
+        },
+        "scratch": {
+          "additionalProperties": true,
+          "description": "Volume source of the scratch volume mounted at `/tmp`, which holds transcode segments and prepared downloads.",
+          "required": [],
+          "title": "scratch",
+          "type": "object"
+        },
+        "securityContext": {
+          "additionalProperties": true,
+          "description": "Container security context.",
+          "required": [],
+          "title": "securityContext",
+          "type": "object"
+        },
+        "sourceAccess": {
+          "description": "Where a node reads media: `local` mounts `media` in the pod, `core` streams it from the server.",
+          "enum": [
+            "local",
+            "core"
+          ],
+          "required": [],
+          "title": "sourceAccess"
+        },
+        "startupProbe": {
+          "additionalProperties": true,
+          "description": "Startup probe. A node listens only after it read its configuration from the server, so it allows as long as the server's own.",
+          "required": [],
+          "title": "startupProbe",
+          "type": "object"
+        },
+        "tolerations": {
+          "description": "Tolerations.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "tolerations",
+          "type": "array"
+        },
+        "topologySpreadConstraints": {
+          "description": "Topology spread constraints. Select the pods with the `app.kubernetes.io/instance` and `app.kubernetes.io/component` labels.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "topologySpreadConstraints",
+          "type": "array"
+        },
+        "volumeMounts": {
+          "description": "Additional volume mounts of the transcode container.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "volumeMounts",
+          "type": "array"
+        },
+        "volumes": {
+          "description": "Additional volumes.",
+          "items": {
+            "required": [],
+            "type": "object"
+          },
+          "title": "volumes",
+          "type": "array"
+        }
+      },
+      "required": [],
+      "title": "transcode",
+      "type": "object"
+    }
+  },
+  "required": [],
+  "type": "object"
+}

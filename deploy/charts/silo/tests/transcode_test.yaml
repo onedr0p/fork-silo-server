@@ -1,0 +1,82 @@
+suite: transcode nodes
+templates:
+  - transcode.tpl
+  - configmap.tpl
+values:
+  - ../ci/lint-values.yaml
+set:
+  transcode.enabled: true
+  transcode.replicas: 2
+  transcode.existingSecret: silo-transcode
+release:
+  name: silo
+  namespace: media
+tests:
+  # A node must not hold another node's key, or anything that opens the
+  # database or mints a token.
+  - it: gives a node its own key and no server secret
+    template: transcode.tpl
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: node-key
+            mountPath: /etc/silo/node-key
+            subPathExpr: $(POD_NAME)
+            readOnly: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DATABASE_URL
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: SECRET_KEY
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: REDIS_URL
+          any: true
+
+  # The server looks a node up by this name, key file and address, and the
+  # StatefulSet names the pods on its own.
+  - it: declares every pod of the StatefulSet
+    template: configmap.tpl
+    asserts:
+      - equal:
+          path: data["nodes.yaml"]
+          value: |
+            apiVersion: 1
+            nodes:
+              silo-transcode-0:
+                url: http://silo-transcode-0.silo-transcode.media.svc:8080
+                key:
+                  fromFile: /etc/silo/transcode-keys/silo-transcode-0
+              silo-transcode-1:
+                url: http://silo-transcode-1.silo-transcode.media.svc:8080
+                key:
+                  fromFile: /etc/silo/transcode-keys/silo-transcode-1
+
+  # The server does not start on a null map, and an empty one releases the nodes.
+  - it: declares an empty map without nodes
+    template: configmap.tpl
+    set:
+      transcode.replicas: 0
+    asserts:
+      - equal:
+          path: data["nodes.yaml"]
+          value: |
+            apiVersion: 1
+            nodes: {}
+
+  # Pods of a StatefulSet get an 11-character hash in a 63-character label.
+  - it: leaves room for the revision hash in a long name
+    template: transcode.tpl
+    release:
+      name: a-release-name-that-is-as-long-as-helm-allows-it-to-b
+    asserts:
+      - matchRegex:
+          path: metadata.name
+          pattern: ^.{1,52}$

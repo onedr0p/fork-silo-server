@@ -1,0 +1,6 @@
+.helmignore
+/README.md.gotmpl
+/ci/
+/scripts/
+# Anchored, so that templates/tests stays in the chart.
+/tests/

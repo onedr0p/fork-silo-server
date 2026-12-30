@@ -82,6 +82,15 @@ Build numbers are not release versions and do not carry compatibility or
 support guarantees. Pin a release tag, `build-N`, commit-SHA tag, or image
 digest when a deployment must not move with `latest` or `dev`.
 
+## Helm chart
+
+From the first release that contains it, each release publishes the [Helm chart](../deploy/charts/silo/README.md) as
+`oci://ghcr.io/silo-server/charts/silo` under the release's own version, from the
+release's commit. It pins that release's `X.Y.Z-runtime` image, which holds Silo
+without the bundled services, by digest. `Chart.yaml` in the repository keeps the
+placeholder `0.0.0`. A published chart version never changes, and cosign signs it
+with the workflow's identity.
+
 ## Release notes
 
 [`scripts/release/release_notes.py`](../scripts/release/release_notes.py) lays

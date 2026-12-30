@@ -255,6 +255,7 @@ python3 .github/actions/ci-tools/test_ci_tools.py   # when CI tools change
 make verify-bidi
 make verify-migrations              # BASE_REF=origin/<pr-base> when not main
 make verify-prometheus-rules        # when deploy/observability changes
+make verify-chart                   # when deploy/charts changes
 ```
 
 The Web lint gate uses ESLint's bulk suppressions for existing findings.
@@ -264,9 +265,10 @@ include the updated `eslint-suppressions.json` in the change.
 PR CI selects Go or Web jobs from a complete diff. Shared contracts, generated
 bindings, workflow changes, unknown inputs, and unavailable diffs run both
 groups. Markdown in the repository root, in `docs/` outside
-`docs/design/schemas/`, or under `.github/`, `scripts/`, or `cmd/` selects
-neither group; only the `Repository checks` job, which runs on every pull
-request, checks it. Other Markdown is selected by its path like any other file.
+`docs/design/schemas/`, or under `.github/`, `scripts/`, or `cmd/`, and every
+file under `deploy/charts/` selects neither group; only the `Repository checks`
+job, which runs on every pull request, checks it. Other Markdown is selected by
+its path like any other file.
 Pushes and manual runs keep the full gate. The `CI result` job rejects failed,
 canceled, missing, or unexpectedly skipped work; only jobs excluded by the
 selection may skip. Selection tools come from the trusted reusable workflow's
