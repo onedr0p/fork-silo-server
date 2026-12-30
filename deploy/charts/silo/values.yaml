@@ -146,7 +146,7 @@ server:
   # additionalProperties: true
   # properties: {}
   # @schema
-  # -- Liveness probe.
+  # -- Liveness probe. After it fails, the container has `terminationGracePeriodSeconds` to stop, not the longer time of a normal stop. That can cut off streams that still run.
   livenessProbe:
     httpGet:
       path: /api/v1/health
@@ -154,6 +154,7 @@ server:
     periodSeconds: 30
     timeoutSeconds: 5
     failureThreshold: 5
+    terminationGracePeriodSeconds: 30
   # @schema
   # type: object
   # additionalProperties: true
@@ -352,7 +353,7 @@ transcode:
   # additionalProperties: true
   # properties: {}
   # @schema
-  # -- Liveness probe.
+  # -- Liveness probe. After it fails, the container has `terminationGracePeriodSeconds` to stop, not the longer time of a normal stop. That can cut off streams that still run.
   livenessProbe:
     httpGet:
       path: /api/v1/health
@@ -360,6 +361,7 @@ transcode:
     periodSeconds: 30
     timeoutSeconds: 5
     failureThreshold: 5
+    terminationGracePeriodSeconds: 30
   # @schema
   # type: object
   # additionalProperties: true

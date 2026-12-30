@@ -431,7 +431,7 @@
         },
         "livenessProbe": {
           "additionalProperties": true,
-          "description": "Liveness probe.",
+          "description": "Liveness probe. After it fails, the container has `terminationGracePeriodSeconds` to stop, not the longer time of a normal stop. That can cut off streams that still run.",
           "required": [],
           "title": "livenessProbe",
           "type": "object"
@@ -744,7 +744,7 @@
         },
         "livenessProbe": {
           "additionalProperties": true,
-          "description": "Liveness probe.",
+          "description": "Liveness probe. After it fails, the container has `terminationGracePeriodSeconds` to stop, not the longer time of a normal stop. That can cut off streams that still run.",
           "required": [],
           "title": "livenessProbe",
           "type": "object"

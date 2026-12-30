@@ -50,6 +50,19 @@ redis:
   url: redis://valkey:6379/1
 ```
 
+For automatic failover, run Dragonfly with the [Dragonfly operator](https://github.com/dragonflydb/dragonfly-operator) and set `redis.url` to its Service, here `redis://silo-dragonfly:6379`. Silo needs the flag, because some of its scripts delete keys that they do not declare:
+
+```yaml
+apiVersion: dragonflydb.io/v1alpha1
+kind: Dragonfly
+metadata:
+  name: silo-dragonfly
+spec:
+  replicas: 2
+  args:
+    - --default_lua_flags=allow-undeclared-keys
+```
+
 ### Meilisearch
 
 Silo searches the catalog in PostgreSQL unless you choose Meilisearch:
@@ -115,6 +128,8 @@ server:
 - Redis is required: set `redis.url` or `redis.existingSecret`.
 - Every server mounts the same data and downloads claims, so both must be ReadWriteMany.
 - Turn on transcode nodes. A server that transcodes by itself serves that stream only from its own pod, so without nodes your Ingress or Gateway needs session affinity.
+- PostgreSQL and Redis need failover of their own, for example a CloudNativePG cluster with `instances: 2` and [Dragonfly](#redis-or-valkey) with `replicas: 2`. A Redis failover can lose the last writes, which can interrupt a stream.
+- A rolling update runs two releases side by side for a short time, and Silo does not support that for every upgrade. If the release notes ask for a maintenance window, first set `server.replicas` and `transcode.replicas` to 0 and wait until the pods are gone. Then run `helm upgrade` to the new version with your normal values.
 - On an IPv6 cluster, set `SILO_PEER_URL: "http://[$(POD_IP)]:8080"` in `server.env`.
 
 ## Settings
@@ -168,7 +183,7 @@ A change to `config` restarts the server. A change to a Secret does not.
 | server.env | object | `{}` | Environment variables of the server container, keyed by name. A value is a string, or a map with `value` or `valueFrom`. The variables that the chart sets are refused. |
 | server.envFrom | list | `[]` | Secrets and ConfigMaps loaded as environment variables. |
 | server.initContainers | list | `[]` | Init containers. An init container with `restartPolicy: Always` runs as a sidecar. |
-| server.livenessProbe | object | `{"failureThreshold":5,"httpGet":{"path":"/api/v1/health","port":"http"},"periodSeconds":30,"timeoutSeconds":5}` | Liveness probe. |
+| server.livenessProbe | object | `{"failureThreshold":5,"httpGet":{"path":"/api/v1/health","port":"http"},"periodSeconds":30,"terminationGracePeriodSeconds":30,"timeoutSeconds":5}` | Liveness probe. After it fails, the container has `terminationGracePeriodSeconds` to stop, not the longer time of a normal stop. That can cut off streams that still run. |
 | server.nodeSelector | object | `{}` | Node selector. |
 | server.persistence.data.existingClaim | string | `""` | Required. Existing PersistentVolumeClaim mounted at `/var/lib/silo`, which holds artwork, plugins, backups and other server state. |
 | server.persistence.downloads.existingClaim | string | `""` | Existing PersistentVolumeClaim for downloads that Silo prepared for offline viewing. Required with more than one server. Empty keeps them in the scratch volume, so a restart removes them. |
@@ -201,7 +216,7 @@ A change to `config` restarts the server. A change to a Secret does not.
 | transcode.envFrom | list | `[]` | Secrets and ConfigMaps loaded as environment variables. |
 | transcode.existingSecret | string | `""` | Required when enabled. Secret holding one node key per pod, under the pod's name. See [Transcode nodes](#transcode-nodes). |
 | transcode.initContainers | list | `[]` | Init containers. An init container with `restartPolicy: Always` runs as a sidecar. |
-| transcode.livenessProbe | object | `{"failureThreshold":5,"httpGet":{"path":"/api/v1/health","port":"http"},"periodSeconds":30,"timeoutSeconds":5}` | Liveness probe. |
+| transcode.livenessProbe | object | `{"failureThreshold":5,"httpGet":{"path":"/api/v1/health","port":"http"},"periodSeconds":30,"terminationGracePeriodSeconds":30,"timeoutSeconds":5}` | Liveness probe. After it fails, the container has `terminationGracePeriodSeconds` to stop, not the longer time of a normal stop. That can cut off streams that still run. |
 | transcode.nodeSelector | object | `{}` | Node selector. |
 | transcode.podAnnotations | object | `{}` | Pod annotations. |
 | transcode.podLabels | object | `{}` | Pod labels. |
